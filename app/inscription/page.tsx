@@ -20,7 +20,7 @@ export default function Inscription() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [diplomaId, setDiplomaId] = useState('')
-  const [cycleId, setCycleId] = useState('')
+  const [cycleIds, setCycleIds] = useState<string[]>([])
   const [erreur, setErreur] = useState('')
   const [envoye, setEnvoye] = useState(false)
   const [chargement, setChargement] = useState(false)
@@ -44,12 +44,41 @@ export default function Inscription() {
   const diplome = diplomas.find((d) => String(d.id) === diplomaId)
   const cyclesPossibles = diplome ? cycles.filter((c) => diplome.level >= c.min_level) : []
 
+  // Bac+2 et Bac+3 : tous les cycles accessibles sont obligatoires.
+  // Baccalauréat : un seul cycle. Master : au moins un, jusqu'à trois.
+  const tousObligatoires = !!diplome && diplome.level >= 2 && diplome.level <= 4
+  const minimum = tousObligatoires ? cyclesPossibles.length : 1
+
+  const choisirDiplome = (id: string) => {
+    setDiplomaId(id)
+    const d = diplomas.find((x) => String(x.id) === id)
+    const possibles = d ? cycles.filter((c) => d.level >= c.min_level) : []
+    const obligatoires = !!d && d.level >= 2 && d.level <= 4
+    // Cycles cochés d'office quand le choix est imposé
+    setCycleIds(
+      obligatoires || possibles.length === 1 ? possibles.map((c) => String(c.id)) : []
+    )
+  }
+
+  const basculerCycle = (id: string) => {
+    if (tousObligatoires) return
+    setCycleIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  }
+
   const soumettre = async (e: React.FormEvent) => {
     e.preventDefault()
     setErreur('')
 
     if (password.length < 8) {
       setErreur('Le mot de passe doit contenir au moins 8 caractères.')
+      return
+    }
+    if (cycleIds.length < minimum) {
+      setErreur(
+        minimum > 1
+          ? `Avec ce diplôme, vous devez suivre les ${minimum} cycles.`
+          : 'Choisissez au moins un cycle.'
+      )
       return
     }
 
@@ -63,7 +92,7 @@ export default function Inscription() {
           full_name: fullName.trim(),
           phone: phone.trim(),
           diploma_id: diplomaId,
-          cycle_id: cycleId,
+          cycle_ids: cycleIds.join(','),
         },
       },
     })
@@ -71,11 +100,12 @@ export default function Inscription() {
 
     if (error) {
       if (error.message.toLowerCase().includes('already')) setErreur('Cet email est déjà utilisé.')
-      else if (error.message.includes('Database error')) setErreur('Inscription refusée : vérifiez votre diplôme et votre cycle.')
+      else if (error.message.includes('Database error')) setErreur('Inscription refusée : vérifiez votre diplôme et vos cycles.')
       else setErreur(error.message)
       return
     }
 
+    // Confirmation d'email exigée : pas de session tant que le lien n'est pas cliqué
     if (data.session) {
       router.push('/')
       router.refresh()
@@ -92,7 +122,8 @@ export default function Inscription() {
         titre="Vérifiez votre email"
       >
         <p className="text-center text-sm">
-          Un lien de confirmation a été envoyé à <strong>{email}</strong>. Cliquez dessus pour activer votre compte.
+          Un lien de confirmation a été envoyé à <strong>{email}</strong>. Vous ne pourrez vous
+          connecter qu'après avoir cliqué dessus. Pensez à regarder dans vos courriers indésirables.
         </p>
         <p className="mt-5 text-center text-sm">
           <Link href="/login" className="font-bold text-primary underline">Aller à la connexion</Link>
@@ -118,20 +149,60 @@ export default function Inscription() {
           required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
 
         <select className={champ} required value={diplomaId}
-          onChange={(e) => { setDiplomaId(e.target.value); setCycleId('') }}>
+          onChange={(e) => choisirDiplome(e.target.value)}>
           <option value="">Mon diplôme le plus élevé</option>
           {diplomas.map((d) => (
             <option key={d.id} value={d.id}>{d.name}</option>
           ))}
         </select>
 
-        <select className={champ} required value={cycleId} disabled={!diplomaId}
-          onChange={(e) => setCycleId(e.target.value)}>
-          <option value="">{diplomaId ? 'Mon cycle' : "Choisissez d'abord un diplôme"}</option>
-          {cyclesPossibles.map((c) => (
-            <option key={c.id} value={c.id}>{c.name} ({c.requirement})</option>
-          ))}
-        </select>
+        <fieldset className="rounded-2xl border border-white/70 bg-white/50 p-3">
+          <legend className="px-2 text-sm font-semibold text-primary">Mes cycles</legend>
+
+          {!diplomaId ? (
+            <p className="text-sm text-gray-600">Choisissez d'abord un diplôme.</p>
+          ) : (
+            <>
+              <p className="mb-2 text-xs text-gray-600">
+                {tousObligatoires
+                  ? `Avec ce diplôme, vous suivez les ${cyclesPossibles.length} cycles.`
+                  : cyclesPossibles.length > 1
+                  ? 'Cochez un ou plusieurs cycles.'
+                  : 'Un seul cycle est accessible avec ce diplôme.'}
+              </p>
+              <div className="flex flex-col gap-2">
+                {cyclesPossibles.map((c) => {
+                  const id = String(c.id)
+                  const coche = cycleIds.includes(id)
+                  return (
+                    <label
+                      key={c.id}
+                      className={`flex items-start gap-3 rounded-xl border px-3 py-2 text-sm transition ${
+                        tousObligatoires ? 'cursor-default' : 'cursor-pointer'
+                      } ${
+                        coche
+                          ? 'border-primary bg-logo-green/20'
+                          : 'border-gray-300 bg-white/70 hover:bg-white'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={coche}
+                        disabled={tousObligatoires}
+                        onChange={() => basculerCycle(id)}
+                        className="mt-0.5 h-4 w-4 accent-primary"
+                      />
+                      <span>
+                        <span className="font-semibold">{c.name}</span>
+                        <span className="block text-xs text-gray-600">{c.requirement}</span>
+                      </span>
+                    </label>
+                  )
+                })}
+              </div>
+            </>
+          )}
+        </fieldset>
 
         {erreur && (
           <p className="rounded-xl bg-accent/20 px-3 py-2 text-sm text-accent-dark">{erreur}</p>

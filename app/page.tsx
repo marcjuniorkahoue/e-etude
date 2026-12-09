@@ -15,7 +15,7 @@ export default async function Accueil() {
   const [{ data: annonces }, { data: cours }] = await Promise.all([
     supabase
       .from('announcements')
-      .select('id, title, content, created_at')
+      .select('id, title, content, created_at, file_path, file_name')
       .order('created_at', { ascending: false })
       .limit(5),
     supabase
@@ -25,7 +25,6 @@ export default async function Accueil() {
       .order('created_at', { ascending: false }),
   ])
 
-  // Regrouper les cours par matière
   const groupes = new Map<string, Cours[]>()
   for (const c of (cours ?? []) as unknown as Cours[]) {
     const matiere = c.subjects?.name ?? 'Autres'
@@ -48,6 +47,28 @@ export default async function Accueil() {
                 >
                   <h3 className="font-semibold">{a.title}</h3>
                   <p className="mt-1 whitespace-pre-line break-words text-sm">{a.content}</p>
+
+                  {a.file_path && (
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <span className="min-w-0 truncate text-sm text-gray-700">
+                        📎 {a.file_name ?? 'Pièce jointe'}
+                      </span>
+                      <a
+                        href={`/annonces/${a.id}/fichier`}
+                        target="_blank"
+                        className="rounded-lg bg-primary px-3 py-1 text-sm font-semibold text-white transition hover:bg-primary-dark"
+                      >
+                        Ouvrir
+                      </a>
+                      <a
+                        href={`/annonces/${a.id}/fichier?download=1`}
+                        className="rounded-lg border border-gray-300 px-3 py-1 text-sm transition hover:bg-gray-100"
+                      >
+                        Télécharger
+                      </a>
+                    </div>
+                  )}
+
                   <p className="mt-2 text-xs text-gray-500" suppressHydrationWarning>
                     {new Date(a.created_at).toLocaleDateString('fr-FR', {
                       timeZone: 'Africa/Abidjan',
@@ -69,9 +90,7 @@ export default async function Accueil() {
           <div className="flex flex-col gap-6">
             {[...groupes.entries()].map(([matiere, liste]) => (
               <div key={matiere}>
-                <h3 className="mb-2 border-b-2 border-logo-green pb-1 font-semibold">
-                  {matiere}
-                </h3>
+                <h3 className="mb-2 border-b-2 border-logo-green pb-1 font-semibold">{matiere}</h3>
                 <ul className="flex flex-col gap-2">
                   {liste.map((c) => (
                     <li
@@ -80,9 +99,7 @@ export default async function Accueil() {
                     >
                       <div className="min-w-0">
                         <p className="font-medium">{c.title}</p>
-                        {c.description && (
-                          <p className="text-sm text-gray-600">{c.description}</p>
-                        )}
+                        {c.description && <p className="text-sm text-gray-600">{c.description}</p>}
                       </div>
                       <div className="flex shrink-0 gap-2">
                         <a

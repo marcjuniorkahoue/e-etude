@@ -9,6 +9,8 @@ export type AnnonceAdmin = {
   title: string
   content: string
   created_at: string
+  file_path: string | null
+  file_name: string | null
 }
 
 const champ =
@@ -46,8 +48,12 @@ export default function ListeAnnoncesAdmin({ annonces }: { annonces: AnnonceAdmi
     if (!confirm(`Supprimer l'annonce « ${a.title} » ?`)) return
     setErreur('')
     const { error } = await supabase.from('announcements').delete().eq('id', a.id)
-    if (error) setErreur(error.message)
-    else router.refresh()
+    if (error) {
+      setErreur(error.message)
+      return
+    }
+    if (a.file_path) await supabase.storage.from('courses').remove([a.file_path])
+    router.refresh()
   }
 
   return (
@@ -89,6 +95,17 @@ export default function ListeAnnoncesAdmin({ annonces }: { annonces: AnnonceAdmi
                 <>
                   <h3 className="font-semibold">{a.title}</h3>
                   <p className="mt-1 whitespace-pre-line break-words text-sm">{a.content}</p>
+
+                  {a.file_path && (
+                    <a
+                      href={`/annonces/${a.id}/fichier`}
+                      target="_blank"
+                      className="mt-2 inline-block rounded-lg bg-logo-green/20 px-3 py-1 text-sm font-semibold text-primary hover:bg-logo-green/30"
+                    >
+                      📎 {a.file_name ?? 'Pièce jointe'}
+                    </a>
+                  )}
+
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs text-gray-500" suppressHydrationWarning>
                       {new Date(a.created_at).toLocaleString('fr-FR', {
