@@ -1,1 +1,1 @@
-export const APP_NOM = "e-etude"
+export const APP_NOM = "E-etude"
