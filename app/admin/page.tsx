@@ -1,7 +1,9 @@
-import { exigerAdmin } from '@/lib/admin'
+import { exigerPermission } from '@/lib/admin'
+import { libelleRole } from '@/lib/roles'
 import Coque from '@/components/Coque'
-import NavAdmin from '@/components/NavAdmin'
 import BoutonReinitialiser from '@/components/BoutonReinitialiser'
+import BoutonSupprimerCompte from '@/components/BoutonSupprimerCompte'
+import SelecteurRole from '@/components/SelecteurRole'
 
 type Eleve = {
   id: string
@@ -9,9 +11,11 @@ type Eleve = {
   email: string | null
   phone: string | null
   role: string
+  custom_role_id: number | null
   created_at: string
   diplomas: { name: string } | null
-  cycles: { name: string } | null
+  roles: { name: string } | null
+  profile_cycles: { cycles: { name: string } | null }[]
 }
 
 type Stats = {
@@ -24,14 +28,16 @@ type Stats = {
 }
 
 export default async function Admin() {
-  const { supabase, user, profil } = await exigerAdmin()
+  const { supabase, user, profil } = await exigerPermission('manage_users')
+  const estAdmin = profil.role === 'admin'
 
-  const [{ data }, { data: stats }] = await Promise.all([
+  const [{ data }, { data: stats }, { data: roles }] = await Promise.all([
     supabase
       .from('profiles')
-      .select('id, full_name, email, phone, role, created_at, diplomas(name), cycles(name)')
+      .select('id, full_name, email, phone, role, custom_role_id, created_at, diplomas(name), roles(name), profile_cycles(cycles(name))')
       .order('created_at', { ascending: false }),
     supabase.rpc('admin_stats'),
+    supabase.from('roles').select('id, name').order('name'),
   ])
 
   const eleves = (data ?? []) as unknown as Eleve[]
@@ -48,10 +54,9 @@ export default async function Admin() {
     : []
 
   return (
-    <Coque nom={profil?.full_name} role="admin">
-      <main className="mx-auto max-w-5xl p-4">
-        <h1 className="mb-3 text-xl font-bold text-primary">Espace admin</h1>
-        <NavAdmin actif="eleves" />
+    <Coque>
+      <main className="mx-auto max-w-6xl p-4">
+        <h1 className="mb-3 text-xl font-bold text-primary">Élèves et rôles</h1>
 
         {cartes.length > 0 && (
           <section className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -66,46 +71,66 @@ export default async function Admin() {
 
         {s && s.by_cycle.length > 0 && (
           <p className="mb-4 text-sm text-gray-700">
-            Répartition :{' '}
-            {s.by_cycle.map((c) => `${c.cycle} (${c.count})`).join(', ')}
+            Inscrits par cycle : {s.by_cycle.map((c) => `${c.cycle} (${c.count})`).join(', ')}
           </p>
         )}
 
-        <h2 className="mb-2 text-lg font-bold text-primary">Élèves ({eleves.length})</h2>
+        <h2 className="mb-2 text-lg font-bold text-primary">Comptes ({eleves.length})</h2>
         <div className="overflow-x-auto rounded-xl bg-white shadow-sm">
-          <table className="w-full min-w-[700px] text-left text-sm">
+          <table className="w-full min-w-[1000px] text-left text-sm">
             <thead className="bg-logo-green/15">
               <tr>
                 <th className="p-3">Nom</th>
                 <th className="p-3">Email</th>
                 <th className="p-3">Téléphone</th>
                 <th className="p-3">Diplôme</th>
-                <th className="p-3">Cycle</th>
+                <th className="p-3">Cycles</th>
+                <th className="p-3">Rôle</th>
                 <th className="p-3">Mot de passe</th>
+                <th className="p-3">Compte</th>
               </tr>
             </thead>
             <tbody>
-              {eleves.map((e) => (
-                <tr key={e.id} className="border-t border-gray-100 align-top">
-                  <td className="p-3 font-medium">
-                    {e.full_name}
-                    {e.role === 'admin' && (
-                      <span className="ml-2 rounded bg-accent/20 px-1.5 py-0.5 text-xs text-accent-dark">
-                        admin
-                      </span>
-                    )}
-                  </td>
-                  <td className="p-3">{e.email}</td>
-                  <td className="p-3">{e.phone}</td>
-                  <td className="p-3">{e.diplomas?.name}</td>
-                  <td className="p-3">{e.cycles?.name}</td>
-                  <td className="p-3">
-                    {e.id !== user.id && (
-                      <BoutonReinitialiser userId={e.id} nom={e.full_name ?? e.email ?? ''} />
-                    )}
-                  </td>
-                </tr>
-              ))}
+              {eleves.map((e) => {
+                const nom = e.full_name ?? e.email ?? ''
+                const cycles = e.profile_cycles
+                  .map((p) => p.cycles?.name)
+                  .filter(Boolean)
+                  .join(', ')
+                const moiMeme = e.id === user.id
+                // Hors admin : uniquement les élèves sans rôle particulier
+                const peutAgir = estAdmin || (e.role === 'student' && !e.custom_role_id)
+                const valeurRole =
+                  e.role === 'admin' ? 'admin' : e.custom_role_id ? `role:${e.custom_role_id}` : 'student'
+
+                return (
+                  <tr key={e.id} className="border-t border-gray-100 align-top">
+                    <td className="p-3 font-medium">{e.full_name}</td>
+                    <td className="p-3">{e.email}</td>
+                    <td className="p-3">{e.phone}</td>
+                    <td className="p-3">{e.diplomas?.name}</td>
+                    <td className="p-3">{cycles}</td>
+                    <td className="p-3">
+                      {estAdmin && !moiMeme ? (
+                        <SelecteurRole userId={e.id} valeur={valeurRole} roles={roles ?? []} nom={nom} />
+                      ) : (
+                        <span className="rounded bg-logo-green/20 px-2 py-1 text-xs font-semibold text-primary">
+                          {libelleRole(e.role, e.roles?.name)}
+                          {moiMeme && ' (vous)'}
+                        </span>
+                      )}
+                    </td>
+                    <td className="p-3">
+                      {!moiMeme && peutAgir && <BoutonReinitialiser userId={e.id} nom={nom} />}
+                    </td>
+                    <td className="p-3">
+                      {!moiMeme && e.role !== 'admin' && peutAgir && (
+                        <BoutonSupprimerCompte userId={e.id} nom={nom} />
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>

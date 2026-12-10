@@ -1,7 +1,6 @@
 import Link from 'next/link'
-import { exigerAdmin } from '@/lib/admin'
+import { exigerPermission } from '@/lib/admin'
 import Coque from '@/components/Coque'
-import NavAdmin from '@/components/NavAdmin'
 
 type Entree = {
   id: number
@@ -28,6 +27,7 @@ const TABLES: Record<string, string> = {
   subjects: 'Matières',
   announcements: 'Annonces',
   profiles: 'Profils',
+  roles: 'Rôles',
   forum_messages: 'Forum',
 }
 
@@ -43,7 +43,7 @@ export default async function Audit({
   searchParams: Promise<{ table?: string }>
 }) {
   const { table } = await searchParams
-  const { supabase, profil } = await exigerAdmin()
+  const { supabase } = await exigerPermission('view_audit')
 
   let requete = supabase
     .from('audit_logs')
@@ -58,10 +58,9 @@ export default async function Audit({
   const filtres = [{ cle: '', label: 'Tout' }, ...Object.entries(TABLES).map(([cle, label]) => ({ cle, label }))]
 
   return (
-    <Coque nom={profil?.full_name} role="admin">
+    <Coque>
       <main className="mx-auto max-w-5xl p-4">
-        <h1 className="mb-3 text-xl font-bold text-primary">Espace admin</h1>
-        <NavAdmin actif="audit" />
+        <h1 className="mb-3 text-xl font-bold text-primary">Journal d'audit</h1>
 
         <div className="mb-4 flex flex-wrap gap-2">
           {filtres.map((f) => {
