@@ -5,14 +5,15 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import Logo from '@/components/Logo'
 import BoutonDeconnexion from '@/components/BoutonDeconnexion'
+import BoutonInstaller from '@/components/BoutonInstaller'
 import { APP_NOM } from '@/lib/config'
 
 type Lien = { href: string; label: string; icone: string }
 
 const liensEleve: Lien[] = [
   { href: '/', label: 'Accueil', icone: '🏠' },
-  { href: '/#annonces', label: 'Annonces', icone: '📢' },
-  { href: '/#cours', label: 'Cours', icone: '📚' },
+  { href: '/annonces', label: 'Annonces', icone: '📢' },
+  { href: '/cours', label: 'Cours', icone: '📚' },
   { href: '/forum', label: 'Forum', icone: '💬' },
 ]
 
@@ -37,7 +38,7 @@ export default function Coque({
   const pathname = usePathname()
 
   const item = (l: Lien) => {
-    const actif = !l.href.includes('#') && pathname === l.href
+    const actif = pathname === l.href
     return (
       <Link
         key={l.href}
@@ -83,6 +84,7 @@ export default function Coque({
         </nav>
 
         <div className="flex flex-col gap-3 border-t border-gray-100 p-4">
+          <BoutonInstaller />
           <p className="truncate text-sm text-gray-600">👤 {nom}</p>
           <BoutonDeconnexion />
         </div>
