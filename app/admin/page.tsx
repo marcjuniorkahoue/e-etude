@@ -4,6 +4,7 @@ import Coque from '@/components/Coque'
 import BoutonReinitialiser from '@/components/BoutonReinitialiser'
 import BoutonSupprimerCompte from '@/components/BoutonSupprimerCompte'
 import SelecteurRole from '@/components/SelecteurRole'
+import ModifierEleve, { type CycleOption, type DiplomeOption } from '@/components/ModifierEleve'
 
 type Eleve = {
   id: string
@@ -12,10 +13,11 @@ type Eleve = {
   phone: string | null
   role: string
   custom_role_id: number | null
+  diploma_id: number | null
   created_at: string
   diplomas: { name: string } | null
   roles: { name: string } | null
-  profile_cycles: { cycles: { name: string } | null }[]
+  profile_cycles: { cycle_id: number; cycles: { name: string } | null }[]
 }
 
 type Stats = {
@@ -31,14 +33,19 @@ export default async function Admin() {
   const { supabase, user, profil } = await exigerPermission('manage_users')
   const estAdmin = profil.role === 'admin'
 
-  const [{ data }, { data: stats }, { data: roles }] = await Promise.all([
-    supabase
-      .from('profiles')
-      .select('id, full_name, email, phone, role, custom_role_id, created_at, diplomas(name), roles(name), profile_cycles(cycles(name))')
-      .order('created_at', { ascending: false }),
-    supabase.rpc('admin_stats'),
-    supabase.from('roles').select('id, name').order('name'),
-  ])
+  const [{ data }, { data: stats }, { data: roles }, { data: diplomes }, { data: cycles }] =
+    await Promise.all([
+      supabase
+        .from('profiles')
+        .select(
+          'id, full_name, email, phone, role, custom_role_id, diploma_id, created_at, diplomas(name), roles(name), profile_cycles(cycle_id, cycles(name))'
+        )
+        .order('created_at', { ascending: false }),
+      supabase.rpc('admin_stats'),
+      supabase.from('roles').select('id, name').order('name'),
+      supabase.from('diplomas').select('id, name, level').order('level'),
+      supabase.from('cycles').select('id, name, min_level, requirement').order('min_level'),
+    ])
 
   const eleves = (data ?? []) as unknown as Eleve[]
   const s = stats as Stats | null
@@ -56,7 +63,15 @@ export default async function Admin() {
   return (
     <Coque>
       <main className="mx-auto max-w-6xl p-4">
-        <h1 className="mb-3 text-xl font-bold text-primary">Élèves et rôles</h1>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-xl font-bold text-primary">Élèves et rôles</h1>
+          <a
+            href="/api/admin/export-eleves"
+            className="rounded-lg border border-primary px-3 py-1.5 text-sm font-semibold text-primary transition hover:bg-primary hover:text-white"
+          >
+            ⬇️ Exporter en Excel
+          </a>
+        </div>
 
         {cartes.length > 0 && (
           <section className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -93,12 +108,11 @@ export default async function Admin() {
             <tbody>
               {eleves.map((e) => {
                 const nom = e.full_name ?? e.email ?? ''
-                const cycles = e.profile_cycles
+                const nomsCycles = e.profile_cycles
                   .map((p) => p.cycles?.name)
                   .filter(Boolean)
                   .join(', ')
                 const moiMeme = e.id === user.id
-                // Hors admin : uniquement les élèves sans rôle particulier
                 const peutAgir = estAdmin || (e.role === 'student' && !e.custom_role_id)
                 const valeurRole =
                   e.role === 'admin' ? 'admin' : e.custom_role_id ? `role:${e.custom_role_id}` : 'student'
@@ -109,7 +123,7 @@ export default async function Admin() {
                     <td className="p-3">{e.email}</td>
                     <td className="p-3">{e.phone}</td>
                     <td className="p-3">{e.diplomas?.name}</td>
-                    <td className="p-3">{cycles}</td>
+                    <td className="p-3">{nomsCycles}</td>
                     <td className="p-3">
                       {estAdmin && !moiMeme ? (
                         <SelecteurRole userId={e.id} valeur={valeurRole} roles={roles ?? []} nom={nom} />
@@ -124,9 +138,22 @@ export default async function Admin() {
                       {!moiMeme && peutAgir && <BoutonReinitialiser userId={e.id} nom={nom} />}
                     </td>
                     <td className="p-3">
-                      {!moiMeme && e.role !== 'admin' && peutAgir && (
-                        <BoutonSupprimerCompte userId={e.id} nom={nom} />
-                      )}
+                      <div className="flex flex-col items-start gap-2">
+                        {estAdmin && (
+                          <ModifierEleve
+                            userId={e.id}
+                            nom={nom}
+                            telephone={e.phone ?? ''}
+                            diplomaId={e.diploma_id}
+                            cycleIds={e.profile_cycles.map((p) => p.cycle_id)}
+                            diplomes={(diplomes ?? []) as DiplomeOption[]}
+                            cycles={(cycles ?? []) as CycleOption[]}
+                          />
+                        )}
+                        {!moiMeme && e.role !== 'admin' && peutAgir && (
+                          <BoutonSupprimerCompte userId={e.id} nom={nom} />
+                        )}
+                      </div>
                     </td>
                   </tr>
                 )

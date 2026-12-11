@@ -1,4 +1,5 @@
 import { chargerAcces } from '@/lib/profil'
+import { chargerNouveautes } from '@/lib/nouveautes'
 import CoqueClient from '@/components/CoqueClient'
 
 export default async function Coque({
@@ -8,7 +9,7 @@ export default async function Coque({
   role?: string
   children: React.ReactNode
 }) {
-  const acces = await chargerAcces()
+  const [acces, nv] = await Promise.all([chargerAcces(), chargerNouveautes()])
 
   return (
     <CoqueClient
@@ -16,6 +17,7 @@ export default async function Coque({
       role={acces?.profil.role}
       nomRole={acces?.profil.nomRole}
       permissions={acces?.profil.permissions ?? []}
+      nouveaux={{ annonces: nv.annonces, cours: nv.cours }}
     >
       {children}
     </CoqueClient>

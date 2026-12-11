@@ -26,7 +26,10 @@ export async function updateSession(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
 
   const path = request.nextUrl.pathname
-  const isAuthPage = path.startsWith('/login') || path.startsWith('/inscription')
+  const isAuthPage =
+    path.startsWith('/login') ||
+    path.startsWith('/inscription') ||
+    path.startsWith('/mot-de-passe-oublie')
   const isPublic = isAuthPage || path.startsWith('/auth')
 
   if (!user && !isPublic) {

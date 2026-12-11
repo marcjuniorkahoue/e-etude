@@ -8,7 +8,9 @@ import AuthShell, { champ, boutonPrincipal } from '@/components/AuthShell'
 
 const MESSAGES: Record<string, string> = {
   confirme: 'Si vous avez cliqué sur le lien de confirmation, votre compte est activé : connectez-vous.',
-  lien: 'Ce lien est invalide ou expiré. Connectez-vous : si votre email n\'est pas confirmé, vous pourrez recevoir un nouveau lien.',
+  lien: "Ce lien est invalide ou expiré. Connectez-vous : si votre email n'est pas confirmé, vous pourrez recevoir un nouveau lien.",
+  recuperation:
+    "Ce lien de réinitialisation est invalide, expiré, ou a été ouvert dans un autre navigateur. Refaites une demande avec « Mot de passe oublié ».",
 }
 
 export default function FormLogin({ info }: { info?: string }) {
@@ -96,8 +98,10 @@ export default function FormLogin({ info }: { info?: string }) {
           {chargement ? 'Connexion...' : 'SE CONNECTER'}
         </button>
 
-        <p className="text-center text-xs text-gray-600">
-          Mot de passe oublié ? Contactez l'administrateur du groupe.
+        <p className="text-center text-sm">
+          <Link href="/mot-de-passe-oublie" className="font-semibold text-primary underline">
+            Mot de passe oublié ?
+          </Link>
         </p>
       </form>
 

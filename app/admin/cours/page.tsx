@@ -10,7 +10,7 @@ export default async function AdminCours() {
     supabase.from('subjects').select('id, name').order('name'),
     supabase
       .from('courses')
-      .select('id, title, deleted_at, subjects(name)')
+      .select('id, title, description, subject_id, file_path, deleted_at, subjects(name)')
       .order('created_at', { ascending: false }),
   ])
 
@@ -19,7 +19,10 @@ export default async function AdminCours() {
       <main className="mx-auto flex max-w-4xl flex-col gap-4 p-4">
         <h1 className="text-xl font-bold text-primary">Gérer les cours</h1>
         <FormCours matieres={matieres ?? []} />
-        <ListeCoursAdmin cours={(cours ?? []) as unknown as CoursAdmin[]} />
+        <ListeCoursAdmin
+          cours={(cours ?? []) as unknown as CoursAdmin[]}
+          matieres={matieres ?? []}
+        />
       </main>
     </Coque>
   )

@@ -20,6 +20,7 @@ export default function FormAnnonce() {
   const [titre, setTitre] = useState('')
   const [contenu, setContenu] = useState('')
   const [fichier, setFichier] = useState<File | null>(null)
+  const [notifier, setNotifier] = useState(true)
   const [cle, setCle] = useState(0)
   const [erreur, setErreur] = useState('')
   const [succes, setSucces] = useState('')
@@ -50,26 +51,48 @@ export default function FormAnnonce() {
       }
     }
 
-    const { error } = await supabase.from('announcements').insert({
-      title: titre.trim(),
-      content: contenu.trim(),
-      file_path: chemin,
-      file_name: fichier?.name ?? null,
-    })
+    const { data: creee, error } = await supabase
+      .from('announcements')
+      .insert({
+        title: titre.trim(),
+        content: contenu.trim(),
+        file_path: chemin,
+        file_name: fichier?.name ?? null,
+      })
+      .select('id')
+      .single()
 
-    if (error) {
+    if (error || !creee) {
       if (chemin) await supabase.storage.from('courses').remove([chemin])
       setChargement(false)
-      setErreur(error.message)
+      setErreur(error?.message ?? 'Publication impossible.')
       return
     }
 
+    // Notification sur les téléphones (sans bloquer la publication)
+    let info = ''
+    if (notifier) {
+      try {
+        const res = await fetch('/api/annonces/notifier', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: creee.id }),
+        })
+        const json = await res.json()
+        if (res.ok && json.envoyes > 0) {
+          info = ` ${json.envoyes} appareil(s) prévenu(s) par notification.`
+        }
+      } catch {
+        // la notification est facultative
+      }
+    }
+
     setChargement(false)
-    setSucces('Annonce publiée.')
+    setSucces('Annonce publiée.' + info)
     setTitre('')
     setContenu('')
     setFichier(null)
-    setCle((c) => c + 1) // vide le champ fichier
+    setCle((c) => c + 1)
     router.refresh()
   }
 
@@ -91,6 +114,12 @@ export default function FormAnnonce() {
           onChange={(e) => setFichier(e.target.files?.[0] ?? null)}
           className="text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-logo-green/20 file:px-3 file:py-2 file:font-semibold file:text-primary"
         />
+      </label>
+
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={notifier} onChange={(e) => setNotifier(e.target.checked)}
+          className="h-4 w-4 accent-primary" />
+        Prévenir les élèves par notification sur leur téléphone
       </label>
 
       {erreur && (

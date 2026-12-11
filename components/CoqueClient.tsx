@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 import Logo from '@/components/Logo'
 import BoutonDeconnexion from '@/components/BoutonDeconnexion'
 import BoutonInstaller from '@/components/BoutonInstaller'
+import BoutonNotifications from '@/components/BoutonNotifications'
 import { APP_NOM } from '@/lib/config'
 import { libelleRole } from '@/lib/roles'
 
@@ -17,6 +18,7 @@ const liensEleve: Lien[] = [
   { href: '/annonces', label: 'Annonces', icone: '📢' },
   { href: '/cours', label: 'Cours', icone: '📚' },
   { href: '/forum', label: 'Forum', icone: '💬' },
+  { href: '/profil', label: 'Mon profil', icone: '🙍' },
 ]
 
 const liensGestion: LienGestion[] = [
@@ -33,12 +35,14 @@ export default function CoqueClient({
   role,
   nomRole,
   permissions,
+  nouveaux,
   children,
 }: {
   nom: string | null | undefined
   role?: string
   nomRole?: string | null
   permissions: string[]
+  nouveaux: { annonces: number; cours: number }
   children: React.ReactNode
 }) {
   const [ouvert, setOuvert] = useState(false)
@@ -50,6 +54,7 @@ export default function CoqueClient({
 
   const item = (l: Lien) => {
     const actif = pathname === l.href
+    const n = l.href === '/annonces' ? nouveaux.annonces : l.href === '/cours' ? nouveaux.cours : 0
     return (
       <Link
         key={l.href}
@@ -61,6 +66,11 @@ export default function CoqueClient({
       >
         <span className="text-lg">{l.icone}</span>
         {l.label}
+        {n > 0 && !actif && (
+          <span className="ml-auto rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-white">
+            {n > 99 ? '99+' : n}
+          </span>
+        )}
       </Link>
     )
   }
@@ -95,6 +105,7 @@ export default function CoqueClient({
         </nav>
 
         <div className="flex flex-col gap-3 border-t border-gray-100 p-4">
+          <BoutonNotifications />
           <BoutonInstaller />
           <div className="min-w-0">
             <p className="truncate text-sm text-gray-600">👤 {nom}</p>
