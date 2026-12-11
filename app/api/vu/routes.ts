@@ -14,7 +14,30 @@ export async function POST(request: Request) {
   const { error } = await supabase
     .from('user_seen')
     .upsert({ user_id: user.id, [colonne]: new Date().toISOString() }, { onConflict: 'user_id' })
-
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  return NextResponse.json({ ok: true })
+
+  // Ce qui reste à voir : sert au chiffre sur l'icône
+  const { data: vu } = await supabase
+    .from('user_seen')
+    .select('announcements_seen_at, courses_seen_at')
+    .eq('user_id', user.id)
+    .maybeSingle()
+
+  let restant = 0
+  if (vu) {
+    const [a, c] = await Promise.all([
+      supabase
+        .from('announcements')
+        .select('id', { count: 'exact', head: true })
+        .gt('created_at', vu.announcements_seen_at),
+      supabase
+        .from('courses')
+        .select('id', { count: 'exact', head: true })
+        .is('deleted_at', null)
+        .gt('created_at', vu.courses_seen_at),
+    ])
+    restant = (a.count ?? 0) + (c.count ?? 0)
+  }
+
+  return NextResponse.json({ ok: true, restant })
 }
