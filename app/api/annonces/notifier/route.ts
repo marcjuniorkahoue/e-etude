@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import webpush from 'web-push'
+import { setVapidDetails, sendNotification } from 'web-push'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { lireAcces } from '@/lib/profil'
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
   const privee = process.env.VAPID_PRIVATE_KEY
   if (!publique || !privee) return NextResponse.json({ envoyes: 0, raison: 'non configuré' })
 
-  webpush.setVapidDetails(process.env.VAPID_SUBJECT ?? 'mailto:contact@example.com', publique, privee)
+  setVapidDetails(process.env.VAPID_SUBJECT ?? 'mailto:contact@example.com', publique, privee)
 
   const admin = createAdminClient()
   const { data: abonnements } = await admin
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
   await Promise.allSettled(
     (abonnements ?? []).map(async (a) => {
       try {
-        await webpush.sendNotification(
+        await sendNotification(
           { endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } },
           charge
         )
